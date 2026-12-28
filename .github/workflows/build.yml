@@ -16,7 +16,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@v3
@@ -38,14 +38,13 @@ jobs:
             exit 1
           fi
 
-      - name: Prepare
+      - name: Build on native ARM64
         run: |
-          sudo apt-get update && sudo apt-get install -y qemu binfmt-support qemu-user-static
-          docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+          test "$(uname -m)" = aarch64
 
           echo "Running pyinstaller"          
           docker run --rm --name builder \
-            --platform=aarch64 \
+            --platform=linux/arm64/v8 \
             --user=$(id -u):$(id -g) \
             -v ${GITHUB_WORKSPACE}:/workspace \
             docker.io/unfoldedcircle/r2-pyinstaller:${PYTHON_VER} \
@@ -53,6 +52,9 @@ jobs:
               "cd /workspace && \
               python -m pip install -r requirements.txt && \
               pyinstaller --clean --onefile --name intg-denonavr intg-denonavr/driver.py"
+
+      - name: Verify ARM64 executable
+        run: file dist/intg-denonavr | grep -i aarch64
 
       - name: Add version
         run: |
@@ -73,7 +75,7 @@ jobs:
           tar czvf ${{ env.ARTIFACT_NAME }}.tar.gz -C ${GITHUB_WORKSPACE}/artifacts .
           ls -lah
 
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v7
         id: upload_artifact
         with:
           name: ${{ env.ARTIFACT_NAME }}
@@ -89,7 +91,7 @@ jobs:
 
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v8
 
       - name: Extract build archives from downloaded files
         run: |
